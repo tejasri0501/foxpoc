@@ -1,0 +1,4 @@
+%dw 2.0
+
+type auto_e1311aab_aa3b_4474_b7e3_d501d37a291c_Output_Variables_channelId = Any
+

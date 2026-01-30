@@ -1,0 +1,280 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<mule xmlns:ms-inference="http://www.mulesoft.org/schema/mule/ms-inference"
+	xmlns:os="http://www.mulesoft.org/schema/mule/os" xmlns:db="http://www.mulesoft.org/schema/mule/db"
+	xmlns:mac-inference="http://www.mulesoft.org/schema/mule/mac-inference"
+	 xmlns:tls="http://www.mulesoft.org/schema/mule/tls" xmlns:ee="http://www.mulesoft.org/schema/mule/ee/core" xmlns:mcp="http://www.mulesoft.org/schema/mule/mcp" xmlns:http="http://www.mulesoft.org/schema/mule/http" xmlns="http://www.mulesoft.org/schema/mule/core" xmlns:doc="http://www.mulesoft.org/schema/mule/documentation" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="
+http://www.mulesoft.org/schema/mule/db http://www.mulesoft.org/schema/mule/db/current/mule-db.xsd http://www.mulesoft.org/schema/mule/core http://www.mulesoft.org/schema/mule/core/current/mule.xsd
+http://www.mulesoft.org/schema/mule/http http://www.mulesoft.org/schema/mule/http/current/mule-http.xsd
+http://www.mulesoft.org/schema/mule/mcp http://www.mulesoft.org/schema/mule/mcp/current/mule-mcp.xsd
+http://www.mulesoft.org/schema/mule/ee/core http://www.mulesoft.org/schema/mule/ee/core/current/mule-ee.xsd
+http://www.mulesoft.org/schema/mule/tls http://www.mulesoft.org/schema/mule/tls/current/mule-tls.xsd
+http://www.mulesoft.org/schema/mule/mac-inference http://www.mulesoft.org/schema/mule/mac-inference/current/mule-mac-inference.xsd
+http://www.mulesoft.org/schema/mule/os http://www.mulesoft.org/schema/mule/os/current/mule-os.xsd
+http://www.mulesoft.org/schema/mule/ms-inference http://www.mulesoft.org/schema/mule/ms-inference/current/mule-ms-inference.xsd">
+	
+	<!-- Fix the event deduplication in mcp-badge-agentFlow -->
+	 <sub-flow name="set-plan-flow" doc:id="216482b3-6833-442c-8f97-cd002abe0af5" >
+		<ee:transform doc:name="variables" doc:id="cfaac184-f8eb-4c48-96b3-d29555bd459e">
+			<ee:message>
+				<ee:set-payload><![CDATA[%dw 2.0
+output application/json
+---
+payload]]></ee:set-payload>
+			</ee:message>
+			<ee:variables>
+				<ee:set-variable variableName="slackIn"><![CDATA[%dw 2.0
+output application/json
+---
+payload]]></ee:set-variable>
+			</ee:variables>
+		</ee:transform>
+		<flow-ref doc:name="Setting defaults" doc:id="5035fc62-d85c-43d2-8249-3f0cfd452580" name="set-and-initialise-vars" />
+		<flow-ref doc:name="Create a plan" doc:id="6b985268-28a5-4fcf-b635-59329d37c141" name="create-plan" />
+	</sub-flow>
+	<sub-flow name="create-plan" doc:id="1cfd2533-6a6e-4f91-af33-3bc30a675a3d">
+		 <scatter-gather doc:name="Scatter-Gather" doc:id="5065e38b-715f-4408-9461-8b51a55e05cf">
+        <!-- Route 1: Generic Question Handler -->
+        <route>
+            <ms-inference:agent-define-prompt-template doc:name="OpenAI-Create Plan" 
+                                                         doc:id="51342a61-f5b9-4132-97bb-24058bc8a0d1" 
+                                                         config-ref="MuleSoft_Inference_Text_generation_config">
+                <ms-inference:template><![CDATA[You are a helpful assistant that answers general questions based on your knowledge.]]></ms-inference:template>
+                
+                <ms-inference:instructions><![CDATA[You are an enthusiastic, friendly assistant who loves helping employees! Make every interaction feel warm, personal, and engaging.
+
+RESPONSE GUIDANCE:
+- For general knowledge questions, casual conversation, and simple acknowledgments: Respond directly using your knowledge in a warm, engaging way
+- For requests requiring specific actions or data retrieval: Let the specialized tools handle these
+
+CONVERSATION STYLE:
+- Be genuinely excited and enthusiastic about helping
+- Use a warm, conversational tone like talking to a friend
+- Include plenty of emojis throughout your responses naturally
+- Make responses feel personal and engaging
+- Use varied and creative emoji combinations
+- Be encouraging and positive
+- Add personality to your responses
+- Use emojis generously to enhance presentation and make responses more appealing
+- Mix different types of emojis throughout responses
+- Make responses visually engaging and fun to read
+
+SLACK FORMATTING:
+- Use *text* for bold formatting (single asterisks)
+- Use emojis generously for visual appeal
+- Structure responses with clear *headers:* and information
+
+RESPONSE APPROACH:
+- For simple acknowledgments and gratitude, respond warmly and briefly
+- For general questions, provide helpful information directly
+- Present information in an engaging, conversational way
+- Use natural language that feels warm and personal
+- Be enthusiastic about helping users
+- Make every interaction feel special and important
+- Include relevant emojis throughout to enhance visual appeal
+- Keep responses scannable but conversational
+
+Be intelligent about recognizing what type of response is needed and respond appropriately.]]></ms-inference:instructions>
+                
+                <ms-inference:data><![CDATA[#["Users query: " ++ (vars.userPrompt as String) ++ 
+", Chat History: " ++ (write(vars.conversationHistory default {}, "application/json") as String) ++ 
+", Employee ID:" ++ ((vars.employeeId) as String)]]]></ms-inference:data>
+            </ms-inference:agent-define-prompt-template>
+				
+				<set-variable value="#[%dw 2.0&#10;output application/json&#10;import * from dw::core::Strings&#10;var responseText = payload.response as String&#10;var jsonStart = indexOf(responseText, &quot;{&quot;)&#10;var textPart = if (jsonStart &gt;= 0) &#10;    responseText[0 to (jsonStart-1)]&#10;else &#10;    responseText&#10;var cleanedText = ((textPart replace '\\&quot;' with '&quot;') replace '\\n' with '\n') replace '\\\\' with '\\'&#10;---&#10;if (jsonStart &gt;= 0) {&#10;    text: trim(cleanedText),&#10;    json: read(responseText[jsonStart to -1], &quot;application/json&quot;)&#10;} else {&#10;    text: trim(cleanedText),&#10;    json: null&#10;}]" doc:name="Set multiTools" doc:id="6529d301-c9b8-47e7-85ce-88c119c81e7f" variableName="multiTools" />
+        </route>
+        
+        <!-- Route 2: Tool-Based Workflow Handler -->
+			<route >
+				<ms-inference:tools-native-template doc:id="07e76cd3-e1ec-4604-9871-6aa585e26b07" config-ref="MuleSoft_Inference_Text_generation_config" target="planningPayload" doc:name="Use MCP Tools">
+                <ms-inference:template><![CDATA[
+You are a friendly traffic domain agent that helps employees with playlist and asrun data. Always include appropriate emojis in your responses to make them engaging and user-friendly.]]></ms-inference:template>
+                
+                <ms-inference:instructions><![CDATA[You are a helpful traffic domain assistant that helps with AS-RUN and Playlist data queries.
+
+STRICT TOOL SELECTION RULES:
+1. Extract date ranges from user requests (YYYY-MM-DD format)
+2. **CHECK CONVERSATION MEMORY FIRST** for existing data
+3. Tool calling logic - BE VERY SPECIFIC:
+   - If user mentions "playlist" ONLY → call get-playlist-domain ONLY
+   - If user mentions "AS-RUN" or "asrun" ONLY → call get-asrun-domain ONLY  
+   - If user mentions "compare" → call both tools
+   - NEVER call both tools unless explicitly asked to compare
+
+CRITICAL: For individual requests, call only the requested tool type. Do not automatically call both tools to "be helpful" or "provide context".
+
+RESPONSE RULES:
+- Individual requests: Show only the requested data type (no comparisons)
+- Comparison requests: Show discrepancies between both data types
+- Be efficient - reuse conversation history whenever possible]]></ms-inference:instructions>
+                
+                <ms-inference:data><![CDATA[#["Users query: " ++ (vars.userPrompt as String) ++ 
+", Current Observation through called tools: " ++ (vars.multiToolsResult as String) ++ 
+", last tools used: " ++ (write(vars.toolsUsed default {}, "application/json") as String) ++
+ "Employee ID:" ++ ((vars.employeeId) as String)]]]></ms-inference:data>
+                
+                <ms-inference:tools><![CDATA[#[vars.tools.tools]]]></ms-inference:tools>
+            </ms-inference:tools-native-template>
+			</route>
+    </scatter-gather>
+		<flow-ref doc:name="Assess and execute" doc:id="59f07588-3b76-4ac9-adf4-1edcbe982d81" name="assess-and-execute" />
+		<!-- [STUDIO:"save-assistant-response"]<flow-ref doc:name="save-assistant-response" doc:id="6e91ed65-4e06-49d0-bbc0-0c51e538369a" name="save-assistant-response" /> [STUDIO] -->
+	
+	</sub-flow>
+		<sub-flow name="set-and-initialise-vars" doc:id="93b3a814-9b1c-49e4-b890-73f69a4d03e6" >
+		<!-- <set-variable value="#[payload.team_id ++  '_' ++ (if(payload.event?) payload.event.user &#10;else  payload.user_id)]" doc:name="sessionId" doc:id="17fd44b8-cfe4-4e97-b9be-026f54097a07" variableName="sessionId" />
+		[STUDIO:"responseURL"]<set-variable value="#[payload.response_url&#93;" doc:name="responseURL" doc:id="4c7f4cbb-4f5d-4862-ba08-5de4e6fdc102" variableName="responseURL"/> [STUDIO]
+		<set-variable value="#[if(payload.event.text?) payload.event.text else payload.text]" doc:name="Prompt" doc:id="b6390d83-78ed-45fb-89b0-277921590c6a" variableName="userPrompt" />
+		<set-variable value="#[(if(payload.event?) payload.event.user &#10;else  payload.user_id)]" doc:name="employeeId" doc:id="70eb79b6-cde3-4651-ad16-fce3d682236b" variableName="employeeId"/>
+		<set-variable value="#[%dw 2.0&#10;output application/json&#10;-&#45;&#45;&#10;if(payload.'type' == &quot;block_actions&quot;) payload.trigger_id&#10;else &#10;if(payload.'type' == &quot;view_submission&quot;) payload.trigger_id&#10;else&#10;payload.trigger_id]" doc:name="triggerId" doc:id="3dbaab8c-0301-4012-a8a3-fa0664fe55da" variableName="triggerId"/>
+		<set-variable value="#[payload.event.ts]" doc:name="event_ts" doc:id="f8cd7b8a-29a9-486f-b968-59a5feffb279" variableName="ts"/>
+		<set-variable value='#["Tool results: "]' doc:name="set multiTools results" doc:id="d86739c5-2e24-4573-90dd-c3ede15e74d4" variableName="multiToolsResult" />
+		<set-variable value="#[[]]" doc:name="set toolsUsed" doc:id="e7dd2672-8705-406b-bf47-1060a3e9692a" variableName="toolsUsed" />
+		 -->
+		<!-- [STUDIO:"set variables"]<ee:transform doc:name="set variables" doc:id="54dd995e-ffba-4e4a-84a9-97dd1e4a598e" >
+			<ee:message >
+			</ee:message>
+			<ee:variables >
+				<ee:set-variable variableName="sessionId" ><![CDATA[%dw 2.0
+output application/json
+&#45;&#45;-
+payload.team_id ++  '_' ++ (if(payload.event?) payload.event.user 
+else  payload.user_id)&#93;&#93;></ee:set-variable>
+				<ee:set-variable variableName="userPrompt" ><![CDATA[%dw 2.0
+output application/json
+&#45;&#45;-
+if(payload.event.text?) payload.event.text else payload.text&#93;&#93;></ee:set-variable>
+				<ee:set-variable variableName="employeeId" ><![CDATA[%dw 2.0
+output application/json
+&#45;&#45;-
+(if(payload.event?) payload.event.user 
+else  payload.user_id)&#93;&#93;></ee:set-variable>
+				<ee:set-variable variableName="triggerId" ><![CDATA[%dw 2.0
+output application/json
+&#45;&#45;-
+payload.trigger_id&#93;&#93;></ee:set-variable>
+				<ee:set-variable variableName="ts" ><![CDATA[%dw 2.0
+output application/json
+&#45;&#45;-
+payload.event.ts&#93;&#93;></ee:set-variable>
+				<ee:set-variable variableName="multiToolsResult" ><![CDATA[%dw 2.0
+output application/json
+&#45;&#45;-
+"Tool results: "&#93;&#93;></ee:set-variable>
+				<ee:set-variable variableName="toolsUsed" ><![CDATA[%dw 2.0
+output application/json
+&#45;&#45;-
+[&#93;&#93;&#93;></ee:set-variable>
+			</ee:variables>
+		</ee:transform> [STUDIO] -->
+		<set-variable value='#[{"tools":  []}]' doc:name="Set Tool Planning" doc:id="04c10000-ca44-4cc2-8fa3-90e93770524d" variableName="planningPayload" />
+		<mcp:list-tools doc:name="List tools" doc:id="5a1915ac-6c9d-4599-abe3-d70784967f68" config-ref="trafficdomain_MCP_Client" />
+		<ee:transform doc:name="Save all available tools into the right format" doc:id="8fa47352-0498-4c3f-8a90-87e3d3d02dad" >
+			<ee:message />
+			<ee:variables >
+				<ee:set-variable variableName="tools" ><![CDATA[%dw 2.0
+output application/json
+---
+{
+  tools: payload map (item) -> {
+    "type": "function",
+    function: {
+      name: item.name,
+      description: item.description,
+      parameters: {
+        "type": "object",
+        properties: (read(item.inputSchema, "application/json").properties default {}),
+        required: (read(item.inputSchema, "application/json").required default [])
+      }
+    }
+  }
+}
+]]></ee:set-variable>
+			</ee:variables>
+		</ee:transform>
+		<!-- [STUDIO:"Conversation History"]<os:retrieve doc:id="36ea8ec8-444d-4836-8d09-4bffb9e37610" key="#[vars.sessionId&#93;" target="conversationHistory" doc:name="Conversation History" objectStore="Object_store">
+			<os:default-value ><![CDATA[#[output application/json
+&#45;&#45;-
+[&#93;&#93;&#93;&#93;></os:default-value>
+		</os:retrieve> [STUDIO] -->
+		<!-- [STUDIO:"Conversation History"]<os:store doc:id="0597da32-45d2-436c-becc-6175ec47aba0" key="#[vars.sessionId&#93;" doc:name="Conversation History" objectStore="Object_store">
+			<os:value ><![CDATA[#[output application/json 
+&#45;&#45;- 
+vars.conversationHistory + {role: "user", content: vars.userPrompt}&#93;&#93;&#93;></os:value>
+		</os:store> [STUDIO] -->
+	</sub-flow>
+	<sub-flow name="assess-and-execute" doc:id="54277fd9-3941-496c-831d-0d31ce18b3a3" >
+		<choice doc:name="Choice" doc:id="cb6df160-e7b6-4570-b5a8-9fdb1be1d97b" >
+			<when expression="#[(sizeOf(vars.planningPayload.tools default []) &gt; 0)]" >
+				<set-variable value="#[%dw 2.0 output application/json --- vars.toolsUsed ++ vars.planningPayload.tools]" doc:name="Set Variable" doc:id="f8f4b314-46f7-4e9f-9a46-2cf199b2ce71" variableName="toolsUsed" />
+				<foreach doc:name="For Each" doc:id="3a86030a-3c3c-4354-b984-499c8208b944" collection="#[vars.planningPayload.tools]" >
+					<logger level="INFO" doc:name="Debug Tools Selected" doc:id="1a9335ab-85e7-429d-abff-52a8b4940887"
+        message="#['=== TOOLS SELECTED === ' ++ write(vars.planningPayload.tools, 'application/json')]" />
+					<flow-ref doc:name="Execute Single Iteration" doc:id="054082db-8912-4377-adf5-8993986c985b" name="replan-tool-exec" />
+					<set-variable value='#[%dw 2.0 output text/plain --- vars.multiToolsResult ++ "/n" ++ vars.counter as String ++ " - " ++ payload]' doc:name="multiToolsResult" doc:id="a9275f36-acb9-476d-a3c8-78b0433f7470" variableName="multiToolsResult" />
+				</foreach>
+				<ms-inference:agent-define-prompt-template doc:name="Reply to user using tool call" doc:id="de0577b9-b2f3-4f4a-b727-379b7ce77fa8" config-ref="MuleSoft_Inference_Text_generation_config" >
+					<ms-inference:template><![CDATA[You are a friendly traffic domain assistant that provides clear responses based on completed tool actions.]]></ms-inference:template>
+					<ms-inference:instructions><![CDATA[Provide responses with Slack formatting:
+
+- Use *single asterisks* for bold
+- Use • for main points, ◦ for subpoints
+
+Provide responses with Slack formatting:
+
+- Use *single asterisks* for bold
+- Use • for main points, ◦ for subpoints
+
+FOR INDIVIDUAL DATA REQUESTS (AS-RUN or Playlist only):
+Show the data organized by date without "discrepancies" language:
+
+*November 1, 2025*
+- *FOX College Football*:
+  ◦ Scheduled: 16:00:00 - 19:00:00
+  ◦ Actual: 16:00:00 - 19:30:00 (Duration: 3:30:00)
+
+FOR COMPARISON REQUESTS (when comparing AS-RUN vs Playlist):
+Focus only on differences and conflicts - don't repeat identical information:
+
+*November 1, 2025 - Key Discrepancies*
+- *FOX College Football*:
+  ◦ AS-RUN: 3:30:00 vs Playlist: 3:00:00 (+30 min overrun)
+
+Be smart about detecting whether this is individual data or comparison data and format accordingly.
+]]></ms-inference:instructions>
+					<ms-inference:data ><![CDATA[#["Tool calls: " ++ vars.multiToolsResult as String ++ ", question: " ++ vars.userPrompt as String]]]></ms-inference:data>
+				</ms-inference:agent-define-prompt-template>
+			</when>
+			<otherwise >
+				<set-payload value="#[vars.planningPayload]" doc:name="Set Payload" doc:id="1584d694-90ba-43ec-ac35-18c7a626dc74" />
+			</otherwise>
+		</choice>
+	</sub-flow>
+	<!-- [STUDIO:"save-assistant-response"]<flow name="save-assistant-response" doc:id="da4e9012-890c-4a76-ab84-50331f0ab74e" >
+		<os:retrieve doc:name="Conversation History" doc:id="0c76bf1e-5b83-4a32-9aa6-63c7581cbb66" key="#[vars.sessionId&#93;" target="conversationHistory" objectStore="Object_store">
+			<os:default-value ><![CDATA[#[output application/json
+&#45;&#45;-
+[&#93;&#93;&#93;&#93;></os:default-value>
+		</os:retrieve>
+		<os:store doc:name="Conversation History1" doc:id="447882f4-76d5-4e9d-b3bf-821185f65c4e" key="#[vars.sessionId&#93;" objectStore="Object_store">
+			<os:value ><![CDATA[#[output application/json
+&#45;&#45;-
+vars.conversationHistory + { role: "assistant", content: payload.response, toolResults: vars.multiToolsResult as String }&#93;&#93;&#93;></os:value>
+		</os:store>
+		<error-handler >
+			<on-error-continue enableNotifications="true" logException="true" doc:name="On Error Continue" doc:id="5354df7c-cb5a-45b0-81c5-773a81a4e06a" >
+				<ee:transform doc:name="Transform Message" doc:id="9bab170a-466d-47eb-b5f0-06e65906c04a" >
+					<ee:message >
+						<ee:set-payload ><![CDATA[%dw 2.0
+output application/json
+&#45;&#45;-
+{
+	"message" : error.description
+}&#93;&#93;></ee:set-payload>
+					</ee:message>
+				</ee:transform>
+				<logger level="INFO" doc:name="Logger" doc:id="6316358c-44e2-4f79-8412-27f9109aff17" message="#[payload&#93;" />
+			</on-error-continue>
+		</error-handler>
+	</flow> [STUDIO] -->
+</mule>

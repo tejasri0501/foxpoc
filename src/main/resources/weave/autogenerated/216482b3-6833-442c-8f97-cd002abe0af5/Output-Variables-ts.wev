@@ -1,0 +1,4 @@
+%dw 2.0
+
+type auto_216482b3_6833_442c_8f97_cd002abe0af5_Output_Variables_ts = Any
+

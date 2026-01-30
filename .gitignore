@@ -1,0 +1,16 @@
+# Build output
+target/
+.mule/
+
+# OS Files
+.DS_Store
+Thumbs.db
+
+# IDE
+.settings/
+*.log
+
+# Secrets
+*-local.yaml
+*-dev.yaml
+*.env

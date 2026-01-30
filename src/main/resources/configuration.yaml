@@ -1,0 +1,28 @@
+# HTTP Configuration
+https:
+  port: "8082"
+http:
+  port: "8081"
+
+# Local MCP Server Configuration
+mcp:
+   serverurl: http://localhost:8081/
+
+# MCP Clients Configuration
+# 1. Workday MCP Client (CloudHub)
+workday:
+  mcp:
+    serverurl: https://mcp-workday-sys-api-v3f8pf.5sc6y6-4.usa-e2.cloudhub.io
+    endpoint: /mcp
+    timeout: "30000"
+    retries: "3"
+
+
+# OpenAI Configuration
+openai:
+    apikey: 
+slack:
+   botToken: 
+   appId: 
+trafficdomain:
+   agent: http://localhost:8081/

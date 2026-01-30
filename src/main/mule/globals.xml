@@ -1,0 +1,74 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<mule xmlns:a2a="http://www.mulesoft.org/schema/mule/a2a"
+	xmlns:ms-inference="http://www.mulesoft.org/schema/mule/ms-inference"
+	xmlns:salesforce="http://www.mulesoft.org/schema/mule/salesforce" xmlns:os="http://www.mulesoft.org/schema/mule/os"
+	xmlns:mcp="http://www.mulesoft.org/schema/mule/mcp"
+	xmlns:mac-inference="http://www.mulesoft.org/schema/mule/mac-inference" xmlns:db="http://www.mulesoft.org/schema/mule/db" xmlns:http="http://www.mulesoft.org/schema/mule/http" xmlns="http://www.mulesoft.org/schema/mule/core" xmlns:doc="http://www.mulesoft.org/schema/mule/documentation" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="
+http://www.mulesoft.org/schema/mule/db http://www.mulesoft.org/schema/mule/db/current/mule-db.xsd 
+http://www.mulesoft.org/schema/mule/http http://www.mulesoft.org/schema/mule/http/current/mule-http.xsd http://www.mulesoft.org/schema/mule/core http://www.mulesoft.org/schema/mule/core/current/mule.xsd
+http://www.mulesoft.org/schema/mule/mac-inference http://www.mulesoft.org/schema/mule/mac-inference/current/mule-mac-inference.xsd
+http://www.mulesoft.org/schema/mule/mcp http://www.mulesoft.org/schema/mule/mcp/current/mule-mcp.xsd
+http://www.mulesoft.org/schema/mule/os http://www.mulesoft.org/schema/mule/os/current/mule-os.xsd
+http://www.mulesoft.org/schema/mule/salesforce http://www.mulesoft.org/schema/mule/salesforce/current/mule-salesforce.xsd
+http://www.mulesoft.org/schema/mule/ms-inference http://www.mulesoft.org/schema/mule/ms-inference/current/mule-ms-inference.xsd
+http://www.mulesoft.org/schema/mule/a2a http://www.mulesoft.org/schema/mule/a2a/current/mule-a2a.xsd">
+	
+	<db:config name="Database_Config" doc:name="Database Config" doc:id="ba146e1f-d925-4eac-87e4-d20f34485b88" >
+		<db:my-sql-connection host="${database.host}" port="${database.port}" user="${database.user}" password="${database.password}" database="${database.schema}" />
+	</db:config>
+	<mcp:client-config name="trafficdomain_MCP_Client" clientName="badge provision MCP Client" clientVersion="1.0.0"> 
+	<mcp:streamable-http-client-connection
+		serverUrl="${mcp.serverurl}" mcpEndpointPath="/traffic/mcp">
+		<reconnection >
+				<reconnect frequency="5000" />
+			</reconnection>
+			<mcp:default-request-headers >
+			<mcp:default-request-header key="X-Client-Version" value="1.0.0" />
+		</mcp:default-request-headers>
+	</mcp:streamable-http-client-connection>
+</mcp:client-config>
+
+<mcp:server-config name="trafficdomain_MCP_Server" serverName="traffic domain MCP Server" serverVersion="1.0.0"> 
+	<mcp:streamable-http-server-connection
+		listenerConfig="HTTP_Listener_config"
+		mcpEndpointPath="/traffic/mcp" requestTimeout="40">
+		<mcp:default-response-headers>
+				<mcp:default-response-header key="X-API-Version" value="1.0.0" />
+				<mcp:default-response-header key="X-Service-Type" value="traffic domain" />
+		</mcp:default-response-headers>
+	</mcp:streamable-http-server-connection>
+</mcp:server-config>
+	<http:listener-config name="HTTP_Listener_config" doc:name="HTTP Listener config" doc:id="327421eb-38b1-4647-9b7c-9d182cf922f0" >
+		<http:listener-connection host="0.0.0.0" port="8081" />
+	</http:listener-config>
+		<os:object-store name="Object_store" doc:name="Object store" doc:id="3ac67f9c-a56c-4b92-a717-c316b4aab8ce" />
+	<http:request-config name="HTTP_Request_configuration" doc:name="HTTP Request configuration" doc:id="96162a35-7ab9-4526-81d7-c3f7c024d471" />
+	
+	<http:request-config name="JIRA_Request_configuration" doc:name="HTTP Request configuration" doc:id="d1048577-7ca4-497d-a743-4b8a22a28dce">
+		<http:request-connection protocol="HTTPS" host="${jira.host}" >
+			<http:authentication >
+				<http:basic-authentication username="${jira.username}" password="${jira.password}" preemptive="false" />
+			</http:authentication>
+		</http:request-connection>
+	</http:request-config>
+	<salesforce:sfdc-config name="Salesforce_Config" doc:name="Salesforce Config" doc:id="46d80e93-3bfb-4bdf-b611-23c1362464c3" >
+		<salesforce:basic-connection username="${salesforce.username}" password="${salesforce.password}" />
+	</salesforce:sfdc-config>
+	<configuration-properties doc:name="Configuration properties" doc:id="32c93307-790c-498a-a9fc-045cf738bd29" file="configuration.yaml" />
+	<ms-inference:text-generation-config name="MuleSoft_Inference_Text_generation_config" doc:name="MuleSoft Inference Text generation config" doc:id="32b8c070-45a2-4f55-b97e-8f27f6670fe5" >
+		<ms-inference:openai-connection apiKey="${openai.apikey}" maxTokens="2000"/>
+	</ms-inference:text-generation-config>
+	<a2a:server-config name="A2A_Server" doc:name="A2A Server" doc:id="681d1a05-cfaf-461d-b407-96295536d1fa" >
+		<a2a:connection listenerConfig="HTTP_Listener_config" agentPath="/traffic-domain-agent" />
+		<a2a:card name="traffic domain card" url="${trafficdomain.agent}" version="1.0.0" protocolVersion="0.3.0">
+			<a2a:description ><![CDATA[this agent gets asrun and playlist details.]]></a2a:description>
+			<a2a:skills >
+				<a2a:agent-skill id="1" name="traffic domain agent" >
+					<a2a:description ><![CDATA[This skill process traffic details.]]></a2a:description>
+					<a2a:tags />
+				</a2a:agent-skill>
+			</a2a:skills>
+		</a2a:card>
+	</a2a:server-config>
+	</mule>
